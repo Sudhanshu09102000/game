@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Learning Town</title>
 <meta name="claude:search" content="Learning Town is a kids’ map game for Nursery to Class 5. The child walks a lion hero around a colourful town and enters buildings of their own class colour to answer maths, reasoning and English questions, earning stars and rupees. Similar to an open-world school quiz adventure.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <style>
 :root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html,body{height:100%;margin:0;background:#9bd77a;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;overflow:hidden;color:#222}
@@ -23,14 +23,19 @@ h1{margin:0 0 4px;font-size:28px}p{margin:6px 0}
 #fb{min-height:26px;font-weight:700;font-size:18px;margin-top:10px}
 .big{background:#222;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700;font-size:17px;margin:6px}
 .sp{background:#fff;border:2px solid #ddd;border-radius:12px;padding:4px 10px;font-size:18px}
+body{-webkit-user-select:none;user-select:none}html{overscroll-behavior:none}button{touch-action:manipulation}
+#joy{position:fixed;left:18px;bottom:calc(env(safe-area-inset-bottom,0px) + 22px);width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.35);border:3px solid rgba(255,255,255,.75);z-index:3;touch-action:none;display:none}
+#knob{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(34,34,34,.7);box-shadow:0 2px 8px #0005}
+@media (max-width:600px){.chip{padding:5px 9px;font-size:13px}#hud{flex-wrap:wrap}#qt{font-size:21px}.opt{padding:12px 6px;font-size:19px}.card{padding:14px}h1{font-size:23px}}
+@media (pointer:coarse),(max-width:700px){#go{left:auto;right:14px;transform:none;padding:18px 22px}#joy{display:block}}
 </style></head><body>
 <canvas id="cv"></canvas>
-<div id="hud"><button class="chip" id="lvbtn">Choose level</button><span style="display:flex;gap:6px"><span class="chip" id="st">₹0 · ⭐0</span><button class="chip" id="shb">🛍️</button><button class="chip" id="rpb">📊</button><button class="chip" id="snd">🔊</button></span></div>
-<button id="go">Enter</button><div id="toast"></div>
+<div id="hud"><button class="chip" id="lvbtn">Choose level</button><span style="display:flex;gap:6px"><span class="chip" id="st">₹0 · ⭐0</span><button class="chip" id="shb">🛍️</button><button class="chip" id="rpb">📊</button><button class="chip" id="fsb">⛶</button><button class="chip" id="snd">🔊</button></span></div>
+<div id="joy"><i id="knob"></i></div><button id="go">Enter</button><div id="toast"></div>
 <div class="ov" id="menu" style="display:flex"><div class="card"><h1>🦁 Learning Town</h1>
 <p>Pick your class. Every class has its own <b>colour</b> and you can enter only the buildings of that colour.</p>
 <p style="font-size:14px;color:#555">Walk with arrow keys / WASD or tap on the map. Stand at a door and press Enter.</p><div class="grid" id="lvgrid"></div></div></div>
-<div class="ov" id="quiz"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;font-weight:700"><span id="qh"></span><span><button class="sp" id="hint">💡 50/50 ₹20</button> <button class="sp" id="spk">🔊</button></span></div>
+<div class="ov" id="quiz"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;font-weight:700"><span id="qh"></span><span><button class="sp" id="hint">💡 50/50 ₹20</button> <button class="sp" id="spk">🔊</button> <button class="sp" id="xq" title="Close" style="font-weight:800">✕</button></span></div>
 <div id="bar"><i id="bi"></i></div><div id="qt"></div><div class="grid" id="opts"></div><div id="fb"></div></div></div>
 <div class="ov" id="shop"><div class="card"><h1>🛍️ Shop</h1><p id="shc" style="font-weight:800"></p><div class="grid" id="shg"></div><button class="big" onclick="this.closest('.ov').style.display='none'">Close</button></div></div>
 <div class="ov" id="rep"><div class="card"><h1>📊 Progress Report</h1><div id="rpt"></div><button class="big" onclick="this.closest('.ov').style.display='none'">Close</button><button class="big" style="background:#2563eb" onclick="print()">🖨️ Print</button></div></div>
@@ -124,14 +129,14 @@ let tmr;function toast(t){const e=$("toast");e.textContent=t;e.style.display="bl
 // ---------- quiz
 function speak(t){if(!save.snd)return;try{speechSynthesis.cancel();t=t.replace(/[^\x20-\x7E₹×÷−²]/g,"").replace(/\s+/g," ").replace(/___|__/g," blank ");if(t.trim().length<3)return;const u=new SpeechSynthesisUtterance(t);u.lang="en-IN";u.rate=.85;speechSynthesis.speak(u)}catch(e){}}
 function start(b){const N=b.s==3?15:10,gens=b.s==3?[...G[0][b.l],...G[1][b.l],...G[2][b.l]]:G[b.s][b.l],seen=new Set(),qs=[];let t=0;while(qs.length<N&&t++<400){const q=P(gens)();if(q&&!seen.has(q.q)){seen.add(q.q);qs.push(q)}}Q={b,qs,n:N,i:0,ok:0,lock:false,st:0};$("quiz").style.display="flex";$("go").style.display="none";nextQ()}
-function nextQ(){if(Q.i>=Q.n)return done();const q=Q.qs[Q.i],c=LV[Q.b.l][1];Q.lock=false;Q.t0=Date.now();$("qh").textContent=`${SUB[Q.b.s][2]} ${SUB[Q.b.s][0]} · Q${Q.i+1}/${Q.n}`;$("bi").style.width=(Q.i*100/Q.n)+"%";$("bi").style.background=c;$("qt").textContent=q.q;$("fb").textContent="";const o=$("opts");o.innerHTML="";q.o.forEach(t=>{const b=document.createElement("button");b.className="opt";b.textContent=t;b.onclick=()=>ans(b,t);o.appendChild(b)});if(Q.b.l<=2)speak(q.q)}
+function nextQ(){if(!Q)return;if(Q.i>=Q.n)return done();const q=Q.qs[Q.i],c=LV[Q.b.l][1];Q.lock=false;Q.t0=Date.now();$("qh").textContent=`${SUB[Q.b.s][2]} ${SUB[Q.b.s][0]} · Q${Q.i+1}/${Q.n}`;$("bi").style.width=(Q.i*100/Q.n)+"%";$("bi").style.background=c;$("qt").textContent=q.q;$("fb").textContent="";const o=$("opts");o.innerHTML="";q.o.forEach(t=>{const b=document.createElement("button");b.className="opt";b.textContent=t;b.onclick=()=>ans(b,t);o.appendChild(b)});if(Q.b.l<=2)speak(q.q)}
 $("spk").onclick=()=>{const k=save.snd;save.snd=1;if(Q)speak(Q.qs[Q.i].q);save.snd=k};
 $("hint").onclick=()=>{if(!Q||Q.lock||save.c<20||Q.hu===Q.i)return;Q.hu=Q.i;save.c-=20;hud();const q=Q.qs[Q.i];let n=0;[...$("opts").children].forEach(b=>{if(b.textContent!==q.a&&n<2){b.style.visibility="hidden";n++}})};
 function ans(btn,t){if(Q.lock)return;Q.lock=true;const q=Q.qs[Q.i],ok=t===q.a;[...$("opts").children].forEach(b=>{if(b.textContent===q.a)b.classList.add("ok")});if(ok){Q.ok++;Q.st++;const sp=Date.now()-Q.t0<8000?5:0,cb=Q.st>=3?5:0;save.c+=10+sp+cb;$("fb").textContent="🎉 Correct! +₹"+(10+sp+cb)+(Q.st>=3?`  🔥 ${Q.st} in a row!`:"")+(sp?" ⚡":"");chime("ok")}else{Q.st=0;btn.classList.add("no");$("fb").textContent="Good try! The answer is "+q.a;chime("no")}hud();Q.i++;setTimeout(nextQ,ok?1000:2000)}
 function done(){$("quiz").style.display="none";const k=Q.b.l+"-"+Q.b.s,n=Q.ok,st=n>=Q.n?3:n>=Q.n*.9?2:n>=Q.n*.7?1:0;if(st>(save.s[k]||0))save.s[k]=st;if(Q.b.s==3&&st>0&&!(save.bw||{})[Q.b.l]){save.bw=save.bw||{};save.bw[Q.b.l]=1;save.c+=200}persist();hud();$("rt").textContent=`${SUB[Q.b.s][1]} · ${n}/${Q.n}`;$("rs").textContent="⭐".repeat(st)+"☆".repeat(3-st);let m=st?"Well done, champion! 🏆":"Practise again, you can do it! 💪";if([0,1,2].every(s=>stars(Q.b.l,s)>0))m+=`  🏅 You finished all ${LV[Q.b.l][0]} missions!`;if(Q.b.s==3&&st)m+="  👑 Boss defeated! +₹200 (first win)";$("rm").textContent=m;chime(st?"win":"lose");$("res").style.display="flex";const b=Q.b;$("ra").onclick=()=>{$("res").style.display="none";start(b)};$("rb").onclick=()=>{$("res").style.display="none";Q=null}}
 // ---------- world
 let px=0,py=0,tx=null,ty=null,near=null,last=0,face=1,walk=0,keys={},W=0,H=0,sc=1,dpr=1,cx=0,cy=0;const SPD=230;
-function rs(){dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;sc=Math.max(.7,Math.min(1,H/760))}addEventListener("resize",rs);rs();
+function rs(){dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;sc=Math.max(.6,Math.min(1,Math.min(H,W*1.3)/760))}addEventListener("resize",rs);rs();
 addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=1;if((e.key==" "||e.key=="Enter")&&near&&!Q&&lv!==null&&$("menu").style.display!="flex"&&$("res").style.display!="flex"){e.preventDefault();enter()}if(e.key.startsWith("Arrow"))e.preventDefault()});
 addEventListener("keyup",e=>keys[e.key.toLowerCase()]=0);
 const door=b=>[b.x+b.w/2,b.y+b.h+18];
@@ -150,8 +155,8 @@ ctx.textAlign="center";ctx.font="18px sans-serif";const s=stars(b.l,b.s);ctx.fil
 if(lock){ctx.font="30px sans-serif";ctx.fillText("🔒",x+w/2,y+h/2+4)}}
 function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;
 if(lv!==null&&!Q){let dx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),dy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
-if(dx||dy)tx=null;else if(tx!=null){const ex=tx-px,ey=ty-py,d=Math.hypot(ex,ey);if(d<6)tx=null;else{dx=ex/d;dy=ey/d}}
-const m=Math.hypot(dx,dy);if(m){px+=dx/m*SPD*(save.turbo?1.5:1)*dt;py+=dy/m*SPD*(save.turbo?1.5:1)*dt;if(dx)face=dx<0?-1:1;walk+=dt*12}
+if(jx||jy){dx=jx;dy=jy}if(dx||dy)tx=null;else if(tx!=null){const ex=tx-px,ey=ty-py,d=Math.hypot(ex,ey);if(d<6)tx=null;else{dx=ex/d;dy=ey/d}}
+const m=Math.hypot(dx,dy);if(m){const sp=SPD*(save.turbo?1.5:1)*Math.min(1,m)*dt;px+=dx/m*sp;py+=dy/m*sp;if(dx)face=dx<0?-1:1;walk+=dt*12}
 for(const b of B){const qx=Math.max(b.x,Math.min(px,b.x+b.w)),qy=Math.max(b.y-20,Math.min(py,b.y+b.h)),d=Math.hypot(px-qx,py-qy);if(d<18){if(d>0){px=qx+(px-qx)/d*18;py=qy+(py-qy)/d*18}else py=b.y+b.h+18}}
 px=Math.max(24,Math.min(WW-24,px));py=Math.max(24,Math.min(WH-24,py));for(const c of CO)if(c.on&&Math.hypot(px-c.x,py-c.y)<(save.mag?90:28)){c.on=0;save.c+=2;chime("coin");persist();hud()}
 near=null;for(const b of B){const[a,c]=door(b);if(Math.hypot(px-a,py-c)<75){near=b;break}}
@@ -165,13 +170,22 @@ CO.forEach(c=>{if(c.on){ctx.font="20px sans-serif";ctx.textAlign="center";ctx.fi
 B.slice().sort((a,b)=>a.y-b.y).forEach(drawB);
 if(near&&near.l===lv){const[a,c]=door(near);ctx.strokeStyle="#fff";ctx.lineWidth=4;ctx.beginPath();ctx.arc(a,c,26+Math.sin(t/150)*3,0,7);ctx.stroke()}
 if(tx!=null){ctx.strokeStyle="#fff";ctx.lineWidth=3;ctx.beginPath();ctx.arc(tx,ty,10,0,7);ctx.stroke()}
-if(lv!==null){const bob=tx!=null||keys.w||keys.a||keys.s||keys.d||keys.arrowup||keys.arrowdown||keys.arrowleft||keys.arrowright?Math.sin(walk)*3:0;ctx.fillStyle="rgba(0,0,0,.25)";ctx.beginPath();ctx.ellipse(px,py+16,18,7,0,0,7);ctx.fill();ctx.strokeStyle=LV[lv][1];ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(px,py+16,22,9,0,0,7);ctx.stroke();ctx.save();ctx.translate(px,py-4+bob);ctx.scale(face,1);ctx.font="44px sans-serif";ctx.textAlign="center";ctx.fillText(SK[save.skin||0][0],0,10);ctx.restore()}
-ctx.setTransform(dpr,0,0,dpr,0,0);const m=.07,mx=10,my=62;ctx.fillStyle="rgba(255,255,255,.8)";rr(mx-4,my-4,WW*m+8,WH*m+8,8);ctx.fill();B.forEach(b=>{ctx.globalAlpha=b.l===lv?1:.35;ctx.fillStyle=LV[b.l][1];ctx.fillRect(mx+b.x*m,my+b.y*m,b.w*m,b.h*m)});ctx.globalAlpha=1;if(lv!==null){ctx.fillStyle="#000";ctx.beginPath();ctx.arc(mx+px*m,my+py*m,4,0,7);ctx.fill()}
+if(lv!==null){const bob=tx!=null||jx||jy||keys.w||keys.a||keys.s||keys.d||keys.arrowup||keys.arrowdown||keys.arrowleft||keys.arrowright?Math.sin(walk)*3:0;ctx.fillStyle="rgba(0,0,0,.25)";ctx.beginPath();ctx.ellipse(px,py+16,18,7,0,0,7);ctx.fill();ctx.strokeStyle=LV[lv][1];ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(px,py+16,22,9,0,0,7);ctx.stroke();ctx.save();ctx.translate(px,py-4+bob);ctx.scale(face,1);ctx.font="44px sans-serif";ctx.textAlign="center";ctx.fillText(SK[save.skin||0][0],0,10);ctx.restore()}
+ctx.setTransform(dpr,0,0,dpr,0,0);const m=W<600?.045:.07,mx=10,my=W<600?88:62;ctx.fillStyle="rgba(255,255,255,.8)";rr(mx-4,my-4,WW*m+8,WH*m+8,8);ctx.fill();B.forEach(b=>{ctx.globalAlpha=b.l===lv?1:.35;ctx.fillStyle=LV[b.l][1];ctx.fillRect(mx+b.x*m,my+b.y*m,b.w*m,b.h*m)});ctx.globalAlpha=1;if(lv!==null){ctx.fillStyle="#000";ctx.beginPath();ctx.arc(mx+px*m,my+py*m,4,0,7);ctx.fill()}
 requestAnimationFrame(frame)}
 const SK=[["🦁",0],["🐯",100],["🐼",150],["🦄",250],["🐲",400],["🤖",600],["🧙",800]];
 let AC;function chime(k){if(!save.snd)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const sq={ok:[[660,.1],[880,.15]],no:[[200,.25]],win:[[523,.12],[659,.12],[784,.12],[1047,.3]],lose:[[330,.2],[262,.3]],coin:[[1200,.06]]}[k];let t=AC.currentTime;sq.forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=k=="no"?"sawtooth":"triangle";o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d);t+=d})}catch(e){}}
 function shop(){const g=$("shg");g.innerHTML="";$("shc").textContent=`You have ₹${save.c}`;SK.forEach((s,i)=>{const own=(save.own||[0]).includes(i),b=document.createElement("button");b.className="opt";b.style.fontSize="18px";b.textContent=`${s[0]} ${own?(save.skin==i?"✅ Using":"Use"):"₹"+s[1]}`;b.onclick=()=>{save.own=save.own||[0];if(!own){if(save.c<s[1]){toast("Not enough ₹ yet. Win more missions!");return}save.c-=s[1];save.own.push(i)}save.skin=i;persist();hud();shop()};g.appendChild(b)});[["turbo","👟 Turbo Shoes (walk faster)",300],["mag","🧲 Coin Magnet",200]].forEach(([k,n,p])=>{const b=document.createElement("button");b.className="opt";b.style.fontSize="16px";b.textContent=save[k]?`${n} ✅`:`${n} ₹${p}`;b.onclick=()=>{if(save[k])return;if(save.c<p){toast("Not enough ₹ yet!");return}save.c-=p;save[k]=1;persist();hud();shop()};g.appendChild(b)});$("shop").style.display="flex"}
 function report(){const rk=["🐣 Rookie","🧭 Explorer","🏆 Champion","⚡ Legend","👑 God Level"][tot()>=100?4:tot()>=60?3:tot()>=30?2:tot()>=10?1:0];let h=`<p style="font-size:20px;font-weight:800">${rk} · ₹${save.c} · ⭐${tot()}</p><table style="width:100%;border-collapse:collapse;font-size:15px"><tr><th align=left>Class</th><th>Maths</th><th>Reason</th><th>English</th><th>Boss</th></tr>`;LV.forEach((l,i)=>{h+=`<tr style="border-top:1px solid #ddd"><td align=left style="color:${l[1]};font-weight:800">${l[0]}</td>`+[0,1,2,3].map(s=>`<td>${"⭐".repeat(stars(i,s))||"–"}</td>`).join("")+"</tr>"});$("rpt").innerHTML=h+"</table>";$("rep").style.display="flex"}
+function closeQ(){if(!Q)return;Q=null;$("quiz").style.display="none";try{speechSynthesis.cancel()}catch(e){}toast("Mission closed. Walk to a door to try again!")}
+let jx=0,jy=0,jid=null;const joy=$("joy"),kn=$("knob");
+function jm(e){const r=joy.getBoundingClientRect(),h=r.width/2;let x=e.clientX-(r.left+h),y=e.clientY-(r.top+h);const d=Math.hypot(x,y),k=Math.min(d,h)/(d||1);x*=k;y*=k;kn.style.transform=`translate(${x}px,${y}px)`;jx=x/h;jy=y/h;if(Math.hypot(jx,jy)<.2){jx=0;jy=0}}
+joy.addEventListener("pointerdown",e=>{jid=e.pointerId;joy.setPointerCapture(e.pointerId);jm(e);e.preventDefault()});
+joy.addEventListener("pointermove",e=>{if(e.pointerId===jid)jm(e)});
+const jend=e=>{if(e.pointerId===jid){jid=null;jx=0;jy=0;kn.style.transform=""}};
+joy.addEventListener("pointerup",jend);joy.addEventListener("pointercancel",jend);
+$("fsb").onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()}catch(e){}};
+$("xq").onclick=closeQ;addEventListener("keydown",e=>{if(e.key==="Escape"){closeQ();["shop","rep"].forEach(i=>$(i).style.display="none")}});
 $("shb").onclick=()=>{if(!Q)shop()};$("rpb").onclick=()=>{if(!Q)report()};
 hud();menu();requestAnimationFrame(frame);
 </script></body></html>

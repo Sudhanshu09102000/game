@@ -1,0 +1,177 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Learning Town</title>
+<meta name="claude:search" content="Learning Town is a kids’ map game for Nursery to Class 5. The child walks a lion hero around a colourful town and enters buildings of their own class colour to answer maths, reasoning and English questions, earning stars and rupees. Similar to an open-world school quiz adventure.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:#9bd77a;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;overflow:hidden;color:#222}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+button{font:inherit;cursor:pointer;border:0}
+#hud{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);display:flex;gap:6px;justify-content:space-between;align-items:center;z-index:3}
+.chip{background:#fff;border-radius:999px;padding:7px 14px;font-weight:700;box-shadow:0 2px 8px #0003;font-size:15px}
+#go{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 22px);background:#222;color:#fff;border-radius:999px;padding:14px 26px;font-size:18px;font-weight:700;box-shadow:0 4px 14px #0006;display:none;z-index:3}
+#toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 130px);max-width:86vw;background:#fff;border-radius:16px;padding:12px 16px;font-weight:700;box-shadow:0 4px 16px #0004;display:none;z-index:9;text-align:center}
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,30,60,.6);z-index:5;padding:12px;box-sizing:border-box}
+.card{background:#fff;border-radius:22px;padding:18px;max-width:580px;width:100%;box-shadow:0 10px 40px #0006;text-align:center;max-height:94vh;overflow:auto;box-sizing:border-box}
+h1{margin:0 0 4px;font-size:28px}p{margin:6px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.lvb{padding:12px 6px;border-radius:16px;color:#fff;font-weight:800;font-size:17px;text-shadow:0 1px 2px #0005}
+.lvb small{display:block;font-weight:600;font-size:12px;opacity:.95}
+#qt{font-size:26px;font-weight:800;margin:14px 0;white-space:pre-line;line-height:1.35;word-break:break-word}
+.opt{padding:16px 8px;border-radius:16px;background:#eef2ff;font-size:22px;font-weight:800;border:3px solid #c7d2fe;color:#222}
+.opt.ok{background:#bbf7d0;border-color:#22c55e}.opt.no{background:#fecaca;border-color:#ef4444}
+#bar{height:10px;background:#e5e7eb;border-radius:9px;overflow:hidden}#bar i{display:block;height:100%;width:0;transition:width .3s}
+#fb{min-height:26px;font-weight:700;font-size:18px;margin-top:10px}
+.big{background:#222;color:#fff;border-radius:14px;padding:12px 20px;font-weight:700;font-size:17px;margin:6px}
+.sp{background:#fff;border:2px solid #ddd;border-radius:12px;padding:4px 10px;font-size:18px}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div id="hud"><button class="chip" id="lvbtn">Choose level</button><span style="display:flex;gap:6px"><span class="chip" id="st">₹0 · ⭐0</span><button class="chip" id="shb">🛍️</button><button class="chip" id="rpb">📊</button><button class="chip" id="snd">🔊</button></span></div>
+<button id="go">Enter</button><div id="toast"></div>
+<div class="ov" id="menu" style="display:flex"><div class="card"><h1>🦁 Learning Town</h1>
+<p>Pick your class. Every class has its own <b>colour</b> and you can enter only the buildings of that colour.</p>
+<p style="font-size:14px;color:#555">Walk with arrow keys / WASD or tap on the map. Stand at a door and press Enter.</p><div class="grid" id="lvgrid"></div></div></div>
+<div class="ov" id="quiz"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;font-weight:700"><span id="qh"></span><span><button class="sp" id="hint">💡 50/50 ₹20</button> <button class="sp" id="spk">🔊</button></span></div>
+<div id="bar"><i id="bi"></i></div><div id="qt"></div><div class="grid" id="opts"></div><div id="fb"></div></div></div>
+<div class="ov" id="shop"><div class="card"><h1>🛍️ Shop</h1><p id="shc" style="font-weight:800"></p><div class="grid" id="shg"></div><button class="big" onclick="this.closest('.ov').style.display='none'">Close</button></div></div>
+<div class="ov" id="rep"><div class="card"><h1>📊 Progress Report</h1><div id="rpt"></div><button class="big" onclick="this.closest('.ov').style.display='none'">Close</button><button class="big" style="background:#2563eb" onclick="print()">🖨️ Print</button></div></div>
+<div class="ov" id="res"><div class="card"><h1 id="rt"></h1><div id="rs" style="font-size:42px;margin:6px"></div><p id="rm" style="font-size:18px;font-weight:700"></p>
+<button class="big" id="rb">Back to map</button><button class="big" id="ra" style="background:#2563eb">Play again</button></div></div>
+<script>
+const LV=[["Nursery","#ec4899","🌸"],["LKG","#f97316","🍊"],["UKG","#eab308","⭐"],["Class 1","#22c55e","🌳"],["Class 2","#14b8a6","🐬"],["Class 3","#3b82f6","🚀"],["Class 4","#8b5cf6","🦄"],["Class 5","#ef4444","🔥"]];
+const CN=["Pink","Orange","Yellow","Green","Teal","Blue","Purple","Red"];
+const SUB=[["Maths","Math Mall","🛒"],["Reasoning","Puzzle Park","🧩"],["English","Word Library","📚"],["Boss","Boss Castle","🏰"]];
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),P=a=>a[R(0,a.length-1)],S=a=>a.map(x=>[Math.random(),x]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+function mc(q,a,w){a=String(a);const o=[a];for(const x of S(w.map(String)))if(!o.includes(x)&&o.length<4)o.push(x);return{q,a,o:S(o)}}
+function nw(a){const s=new Set();let t=0;while(s.size<3&&t++<80){const v=a+R(1,Math.max(3,Math.ceil(Math.abs(a)*.15)+2))*(Math.random()<.5?-1:1);if(v!==a&&v>=0)s.add(v)}return[...s]}
+const num=(q,a)=>mc(q,a,nw(a)),fx=s=>{const p=s.split("|");return mc(p[0],p[1],p.slice(2))},FX=a=>()=>fx(P(a));
+const EM=["🍎","🐟","⭐","🎈","🐥","🍪","🚗"],DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],MON=["January","February","March","April","May","June","July","August","September","October","November","December"],D=["North","East","South","West"],NM=["Ria","Tia","Mia","Zoya","Aman","Ravi","Kabir"],A=[..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+const sh=(w,k)=>[...w].map(c=>String.fromCharCode(c.charCodeAt(0)+k)).join("");
+const GR=[["🍎","🍌","🍇","🍊"],["🐶","🐱","🐘","🐯"],["🚗","🚌","🚲","✈️"],["⚽","🏏","🎾","🏀"],["🌹","🌻","🌷","🌼"]];
+const odd=()=>{const i=R(0,4);let j=R(0,4);while(j==i)j=R(0,4);return mc("Which one is DIFFERENT?",P(GR[j]),S(GR[i]).slice(0,3))};
+const PS=[["🔴","🔵"],["⭐","🌙"],["🍎","🍌"],["🔺","🟩"],["🐱","🐶"]];
+const pat=()=>{const i=R(0,4),a=PS[i],o=PS[(i+1)%5],t=P([[0,1],[0,0,1]]),sq=[...Array(5)].map((_,k)=>a[t[k%t.length]]),n=t[5%t.length];return mc("What comes next?  "+sq.join(" ")+"  ?",a[n],[a[1-n],o[0],o[1]])};
+const evod=()=>mc("Which number is the odd one out?",R(1,9)*2+1,S([2,4,6,8,10,12,14,16]).slice(0,3));
+const WO=[["Red","Blue","Green","Table"],["Dog","Cat","Cow","Pen"],["Apple","Mango","Banana","Chair"],["Bus","Car","Train","Spoon"],["Rose","Lotus","Jasmine","Pencil"],["Monday","Friday","Sunday","June"],["Hand","Leg","Eye","Door"]];
+const wodd=()=>{const g=P(WO);return mc("Which word is different?",g[3],g.slice(0,3))};
+const ser=(f)=>()=>f();
+const WL=[["🍎","Apple"],["⚽","Ball"],["🐱","Cat"],["🐶","Dog"],["🥚","Egg"],["🐟","Fish"],["🐐","Goat"],["🎩","Hat"],["🪁","Kite"],["🦁","Lion"],["🥭","Mango"],["🦉","Owl"],["🐍","Snake"],["🐢","Turtle"],["🐵","Monkey"],["🐘","Elephant"]];
+const CV=[["🐱","cat"],["🐶","dog"],["🐷","pig"],["🐔","hen"],["☀️","sun"],["🚌","bus"],["☕","cup"],["🛏️","bed"],["📦","box"],["🦊","fox"],["🐀","rat"],["🎩","hat"]];
+const RH=[["cat","hat","bat","mat"],["pen","hen","ten","men"],["dog","log","fog","frog"],["sun","fun","run","bun"],["pig","big","dig","wig"],["cake","lake","bake","make"]];
+const OP=[["hot","cold"],["big","small"],["up","down"],["day","night"],["happy","sad"],["fast","slow"],["tall","short"],["open","close"],["hard","soft"],["full","empty"],["old","new"],["light","dark"],["thick","thin"],["early","late"],["strong","weak"],["rich","poor"],["clean","dirty"],["wet","dry"],["brave","afraid"],["ancient","modern"]];
+const SY=[["big","large"],["small","tiny"],["happy","glad"],["quick","fast"],["begin","start"],["smart","clever"],["shut","close"],["pretty","beautiful"],["rich","wealthy"],["angry","mad"],["huge","enormous"],["brave","bold"],["silent","quiet"]];
+const PLU=[["boy","boys"],["box","boxes"],["child","children"],["mouse","mice"],["bus","buses"],["leaf","leaves"],["baby","babies"],["tooth","teeth"],["foot","feet"],["man","men"],["woman","women"],["dog","dogs"]];
+const PST=[["go","went"],["eat","ate"],["run","ran"],["see","saw"],["write","wrote"],["buy","bought"],["sing","sang"],["drink","drank"],["take","took"],["swim","swam"],["come","came"],["give","gave"]];
+const AA=[["apple","an"],["egg","an"],["orange","an"],["umbrella","an"],["elephant","an"],["ice-cream","an"],["ball","a"],["cat","a"],["book","a"],["pencil","a"],["dog","a"],["bag","a"]];
+const SP=[["friend","freind","frend","frind"],["school","scool","shcool","skool"],["because","becouse","becuase","bicause"],["bird","brid","burd","berd"],["water","watter","wather","woter"],["pencil","pensil","pencle","pencel"],["family","familly","famly","fammily"],["necessary","neccessary","necesary","nessesary"],["beautiful","beutiful","beautifull","butiful"],["library","libary","librery","lybrary"]];
+const GN=[["king","queen"],["boy","girl"],["actor","actress"],["lion","lioness"],["uncle","aunt"],["nephew","niece"],["father","mother"],["horse","mare"]];
+const opp=()=>{const[a,b]=P(OP);return mc(`Opposite of “${a}” is?`,b,S(OP.filter(x=>x[0]!=a)).slice(0,3).map(x=>x[1]))};
+const syn=()=>{const[a,b]=P(SY);return mc(`Another word for “${a}” is?`,b,S(SY.filter(x=>x[0]!=a)).slice(0,3).map(x=>x[1]))};
+const plu=()=>{const[s,p]=P(PLU);return mc(`Plural of “${s}” is?`,p,[s+"s",s+"es",s+"ies",s+"en"].filter(x=>x!=p))};
+const pst=()=>{const[s,p]=P(PST);return mc(`Past tense of “${s}” is?`,p,[s+"ed",s+"ing",s+"s",s+"en"])};
+const spl=()=>{const s=P(SP);return mc("Which spelling is correct?",s[0],s.slice(1))};
+const aan=()=>{const w=P(AA);return mc(`Fill in:  ___ ${w[0]}`,w[1],[w[1]=="a"?"an":"a","the","are"])};
+const R0F=["Which one is BIG?|🐘|🐜|🐭|🐞","What colour is the sky?|Blue|Red|Green|Black","Which one is hot?|🔥|🧊|❄️|☃️","Which animal can fly?|🐦|🐘|🐟|🐢","Which one do we eat?|🍎|👟|🚗|✏️","Which one lives in water?|🐟|🐯|🐘|🐕","Which one is round like a ball?|⚽|📦|📕|🔺"];
+const R1F=["Which animal gives us milk?|🐄|🐍|🐔|🐢","What do we wear on feet?|👟|🧢|🧤|👓","Which one tells us time?|⏰|🔨|🥄|🎈","What do we use to write?|✏️|🥄|👟|🧢","Which one shines at night?|🌙|☀️|🌈|🏖️","Which one has wheels?|🚲|🏠|🌳|🪑","Which one is a fruit?|🍌|🥕|🍞|🧀"];
+const R5F=["Bird : Fly :: Fish : ?|Swim|Walk|Run|Sing","Hand : Glove :: Foot : ?|Sock|Cap|Ring|Belt","Day : Night :: Hot : ?|Cold|Warm|Sun|Fire","Teacher : School :: Doctor : ?|Hospital|Court|Farm|Bank","Pen : Write :: Knife : ?|Cut|Eat|Read|Draw","Cow : Calf :: Dog : ?|Puppy|Kitten|Cub|Lamb","Eye : See :: Ear : ?|Hear|Smell|Taste|Run"];
+const R7F=["My mother’s brother is my|Uncle|Cousin|Nephew|Grandfather","My father’s sister is my|Aunt|Niece|Mother|Cousin|","All cats are animals. Tom is a cat. So Tom is|an animal|a bird|a plant|a fish","My father’s father is my|Grandfather|Uncle|Brother|Cousin","All birds have wings. A parrot is a bird. So a parrot|has wings|has fins|has horns|has wheels","Which is the odd one out?|Whale|Eagle|Pigeon|Crow"];
+const E2F=["This ___ a pen.|is|are|am|be","These ___ my books.|are|is|am|was","I ___ a boy.|am|is|are|be","She ___ my friend.|is|are|am|be","___ is my mother.|She|He|They|It","We ___ happy.|are|is|am|was"];
+const E3F=["Which is a verb?|Run|Table|Blue|Happy","Which is a noun?|Elephant|Jump|Quick|Red","___ is my brother. (a boy)|He|She|It|They","The sun ___ in the east.|rises|rise|rising|rose","Which one is a naming word?|School|Sing|Slowly|Very"];
+const E4F=["He ___ to school every day.|goes|go|going|gone","Choose the adjective:  The tall boy ran.|tall|boy|ran|The","They ___ playing now.|are|is|am|was","I have two ___.|books|book|bookes|bookies","Choose the verb:  Birds fly high.|fly|Birds|high|the"];
+const E5F=["The cat is hiding ___ the bed.|under|and|so|but","A group of lions is called a|pride|herd|flock|swarm","A group of bees is called a|swarm|pride|herd|class","She ___ a letter yesterday.|wrote|writes|write|writing","Which is a conjunction?|and|run|blue|boy","I ___ my homework every day.|do|does|doing|did","He ___ not like tea.|does|do|are|is"];
+const E6F=["She has ___ her homework.|finished|finish|finishing|finishes","I was tired ___ I kept running.|but|and|or|so","She sings ___.|sweetly|sweet|sweeter|sweets","He ran ___ than me.|faster|fast|fastly|fastest","There are ___ apples in the basket.|many|much|a|an","I can ___ the sea from here.|see|sea|si|cee","The ___ is shining brightly.|sun|son|sin|sung"];
+const E7F=["The cake was eaten by Raj. This sentence is in|Passive voice|Active voice|Future tense|Question form","“Piece of cake” means|very easy|a sweet|a bakery|difficult","Neither of the boys ___ here.|is|are|were|be","“Once in a blue moon” means|very rarely|every night|every day|very often","He is good ___ maths.|at|on|with|by","She ___ to Kolkata last year.|went|goes|gone|going","I look forward to ___ you.|meeting|meet|met|meets","“Break the ice” means|start talking|break glass|feel cold|stop talking"];
+const G=[[ // MATHS
+[()=>{const n=R(1,9);return num("How many?  "+P(EM).repeat(n),n)},()=>{let a=R(1,10),b=R(1,10);while(a==b)b=R(1,10);const m=Math.max(a,b);return mc(`Which number is bigger?  ${a}  or  ${b}`,m,[Math.min(a,b),m+1,m+2,m+3])},()=>{const n=R(1,9);return num(`What comes after ${n}?`,n+1)},()=>{const n=R(2,10);return num(`What comes before ${n}?`,n-1)},()=>{const a=R(1,4),b=R(1,4),e=P(EM);return num(`${e.repeat(a)} + ${e.repeat(b)} = ?`,a+b)}],
+[()=>{const a=R(1,9),b=R(1,10-a);return num(`${a} + ${b} = ?`,a+b)},()=>{const a=R(2,10),b=R(1,a-1);return num(`${a} − ${b} = ?`,a-b)},()=>{const n=R(11,20);return num("Count:  "+P(EM).repeat(n),n)},()=>{const a=R(1,7);return num(`Missing number:  ${a}, ${a+1}, __, ${a+3}`,a+2)},()=>{const a=R(1,5),b=R(1,5);return num(`Sheru has ${a} 🍎. Mom gives ${b} more. How many 🍎 now?`,a+b)}],
+[()=>{const a=R(5,12),b=R(2,20-a);return num(`${a} + ${b} = ?`,a+b)},()=>{const a=R(10,20),b=R(1,9);return num(`${a} − ${b} = ?`,a-b)},()=>{const[n,s]=P([["triangle",3],["square",4],["pentagon",5],["hexagon",6]]);return num(`How many sides does a ${n} have?`,s)},()=>{const a=R(1,5)*2;return num(`Count by 2s:  ${a}, ${a+2}, ${a+4}, __`,a+6)},()=>{let a=R(10,50),b=R(10,50);while(a==b)b=R(10,50);const m=Math.min(a,b);return mc(`Which number is smaller?  ${a}  or  ${b}`,m,[Math.max(a,b),m-1,m-2,m-3])},()=>{const a=R(1,9),b=R(1,9);return num(`${a} tens and ${b} ones make which number?`,a*10+b)}],
+[()=>{const a=R(10,60),b=R(10,99-a);return num(`${a} + ${b} = ?`,a+b)},()=>{const a=R(30,99),b=R(10,a-5);return num(`${a} − ${b} = ?`,a-b)},()=>{const n=R(10,99);return num(`What is the digit in the tens place of ${n}?`,Math.floor(n/10))},()=>mc("Which is an EVEN number?",R(1,49)*2,[1,3,5].map(x=>R(0,40)*2+x)),()=>{const a=R(10,50),b=R(10,40);return num(`Sheru had ₹${a} and got ₹${b} more. How much money now?`,a+b)},()=>{const a=R(2,9);return num(`${a} + ${a} + ${a} = ?`,3*a)}],
+[()=>{const a=R(100,500),b=R(100,400);return num(`${a} + ${b} = ?`,a+b)},()=>{const a=R(400,900),b=R(100,a-100);return num(`${a} − ${b} = ?`,a-b)},()=>{const a=P([2,3,4,5,10]),b=R(2,10);return num(`${a} × ${b} = ?`,a*b)},()=>{const b=P([2,3,4,5]),k=R(2,10);return num(`${b*k} ÷ ${b} = ?`,k)},()=>{const n=R(100,999);return num(`What is the digit in the hundreds place of ${n}?`,Math.floor(n/100))},()=>{const a=R(2,5),b=R(2,9);return num(`${a} bags have ${b} toffees each. How many toffees in all?`,a*b)}],
+[()=>{const a=R(2,12),b=R(2,12);return num(`${a} × ${b} = ?`,a*b)},()=>{const b=R(2,10),k=R(2,12);return num(`${b*k} ÷ ${b} = ?`,k)},()=>{const a=R(1000,5000),b=R(1000,4000);return num(`${a} + ${b} = ?`,a+b)},()=>{const s=R(2,15);return num(`A square has side ${s} cm. What is its perimeter (cm)?`,4*s)},()=>{const w=R(2,6);return num(`How many days are there in ${w} weeks?`,7*w)},()=>{const h=R(1,5);return num(`How many minutes are there in ${h} hours?`,60*h)}],
+[()=>{const a=R(12,99),b=R(2,9);return num(`${a} × ${b} = ?`,a*b)},()=>{const a=R(11,30),b=R(11,19);return num(`${a} × ${b} = ?`,a*b)},()=>{const l=R(5,20),w=R(3,15);return num(`A rectangle is ${l} cm long and ${w} cm wide. What is its area (cm²)?`,l*w)},()=>{const d=P([2,3,4,5]),k=R(2,9);return num(`What is 1/${d} of ${d*k}?`,k)},()=>{const n=R(101,998),a=Math.round(n/10)*10;return mc(`Round ${n} to the nearest 10.`,a,[a+10,a-10,a+20])},()=>{const b=R(3,9),a=b*R(3,9)+R(1,b-1);return num(`What is the remainder when ${a} is divided by ${b}?`,a%b)}],
+[()=>{const a=R(11,99),b=R(11,99),s=a+b;return mc(`${(a/10).toFixed(1)} + ${(b/10).toFixed(1)} = ?`,(s/10).toFixed(1),[((s+1)/10).toFixed(1),((s-1)/10).toFixed(1),((s+10)/10).toFixed(1)])},()=>{const p=P([10,20,25,50]),n=P([40,60,80,120,200,300]);return num(`What is ${p}% of ${n}?`,p*n/100)},()=>{const[a,b,l]=P([[4,6,12],[3,5,15],[6,8,24],[4,10,20],[9,12,36],[5,6,30]]);return num(`What is the LCM of ${a} and ${b}?`,l)},()=>{const[a,b,h]=P([[12,18,6],[8,12,4],[15,25,5],[16,24,8],[20,30,10],[18,24,6]]);return num(`What is the HCF of ${a} and ${b}?`,h)},()=>{const a=R(2,9),b=R(2,9),c=R(2,9);return num(`${a} + ${b} × ${c} = ?   (Remember BODMAS)`,a+b*c)},()=>{const n=R(5,15);return num(`${n}² = ?`,n*n)},()=>{const m=R(5,30),d=R(1,4);return num(`Find the average of ${m-d}, ${m} and ${m+d}.`,m)}]
+],[ // REASONING
+[odd,FX(R0F),odd,FX(R0F)],
+[pat,odd,FX(R1F),pat],
+[()=>{const a=R(1,10),d=P([1,2,5,10]);return num(`${a}, ${a+d}, ${a+2*d}, __`,a+3*d)},evod,()=>{const i=R(0,6);return mc(`Which day comes after ${DAYS[i]}?`,DAYS[(i+1)%7],DAYS.filter((_,k)=>k!=(i+1)%7).slice(0,3))},pat],
+[()=>{const a=R(1,20),d=R(2,5);return num(`${a}, ${a+d}, ${a+2*d}, ${a+3*d}, __`,a+4*d)},wodd,()=>{const i=R(0,10);return mc(`Which month comes after ${MON[i]}?`,MON[i+1],S(MON.filter((_,k)=>k!=i+1)).slice(0,3))},()=>{const a=S([...Array(90).keys()]).slice(0,4),m=Math.max(...a);return mc(`Which is the LARGEST number?  ${a.join(", ")}`,m,a.filter(x=>x!=m))},()=>{const a=S([...Array(90).keys()].map(x=>x+10)).slice(0,4),m=Math.min(...a);return mc(`Which is the SMALLEST number?  ${a.join(", ")}`,m,a.filter(x=>x!=m))}],
+[()=>{const a=R(2,20),d=R(3,9);return num(`${a}, ${a+d}, ${a+2*d}, __`,a+3*d)},()=>{const d=R(2,6),a=R(30,60);return num(`${a}, ${a-d}, ${a-2*d}, __`,a-3*d)},()=>{const i=R(0,10),k=P([1,2]),L=n=>String.fromCharCode(65+n);return mc(`${L(i)}, ${L(i+k)}, ${L(i+2*k)}, __`,L(i+3*k),[L(i+3*k+1),L(i+3*k-1),L(i+3*k+2)])},()=>{const[a,b,c]=S(NM).slice(0,3),t=Math.random()<.5;return mc(`${a} is taller than ${b}. ${b} is taller than ${c}. Who is the ${t?"TALLEST":"SHORTEST"}?`,t?a:c,[b,t?c:a,NM.find(x=>![a,b,c].includes(x))])},wodd],
+[FX(R5F),()=>{const a=R(2,9),b=R(2,9);return num(`Sheru stands at number ${a} from the front and number ${b} from the back. How many children are in the line?`,a+b-1)},()=>{const x=R(3,20),k=R(2,9);return num(`I think of a number. I add ${k} and get ${x+k}. What is my number?`,x)},()=>{const a=R(1,5);return num(`${a}, ${a*2}, ${a*4}, __`,a*8)},()=>{const i=R(0,8);return mc(`${A[i]}, ${A[i+3]}, ${A[i+6]}, __`,A[i+9],[A[i+8],A[i+10],A[i+7]])}],
+[()=>{const w=P(["CAT","DOG","SUN","BAT","PEN","BOX"]),s=R(1,2);return mc(`If every letter moves ${s} step${s>1?"s":""} forward (A→${sh("A",s)}), how is ${w} written?`,sh(w,s),[sh(w,s+1),sh(w,s-1),sh(w,-s)])},()=>{const i=R(0,3),t=P([["right",1],["left",3],["right twice",2]]),n=(i+t[1])%4;return mc(`Sheru faces ${D[i]}. He turns ${t[0]}. Which way is he facing now?`,D[n],D.filter((_,k)=>k!=n))},()=>{const[a,b]=S(NM),d=R(2,6),y=R(5,12);return num(`${a} is ${d} years older than ${b}. ${b} is ${y} years old. How old is ${a}?`,y+d)},FX(R5F)],
+[()=>{const a=R(1,3);return num(`${a}, ${a*3}, ${a*9}, __`,a*27)},()=>{const n=R(1,6);return num(`${n*n}, ${(n+1)**2}, ${(n+2)**2}, __`,(n+3)**2)},()=>{const a=R(1,4),b=R(1,4);return num(`${a}, ${b}, ${a+b}, ${a+2*b}, __`,2*a+3*b)},FX(R7F),()=>{const y=R(5,14),d=R(2,6);return num(`The ages of two sisters add up to ${2*y+d}. One is ${d} years older than the other. How old is the younger sister?`,y)},()=>{const i=R(0,3),ts=[0,0,0].map(()=>P([1,-1])),n=((i+ts.reduce((a,b)=>a+b))%4+4)%4;return mc(`Sheru faces ${D[i]}. He turns ${ts.map(t=>t>0?"right":"left").join(", then ")}. Which way is he facing now?`,D[n],D.filter((_,k)=>k!=n))}]
+],[ // ENGLISH
+[()=>{const[e,w]=P(WL),L=w[0];return mc(`${e}  starts with which letter?`,L,S(A.filter(x=>x!=L)).slice(0,3))},()=>{const i=R(0,23);return mc(`Which letter comes after ${A[i]}?`,A[i+1],[A[(i+2)%26],A[(i+3)%26],A[(i+25)%26]])},()=>mc("Which one is a VOWEL?",P([..."AEIOU"]),S([..."BCDFGHJKLMNPRST"]).slice(0,3)),()=>{const c=P(A);return mc(`Small letter of ${c} is?`,c.toLowerCase(),S(A.filter(x=>x!=c)).slice(0,3).map(x=>x.toLowerCase()))}],
+[()=>{const[e,w]=P(CV);return mc(`${e}   ${w[0]}_${w[2]}   Which letter is missing?`,w[1],["a","e","i","o","u"].filter(x=>x!=w[1]))},()=>{const[e,w]=P(CV);return mc(`${e}  What is this?`,w,CV.map(x=>x[1]).filter(x=>x!=w))},()=>{const g=P(RH),k=R(1,3);return mc(`Which word rhymes with “${g[0]}”?`,g[k],S(RH.filter(x=>x!=g).flat()).slice(0,3))},()=>{const[e,w]=P(CV);return num(`${e}  How many letters are in “${w}”?`,3)}],
+[opp,plu,FX(E2F),()=>{const g=P(RH),k=R(1,3);return mc(`Which word rhymes with “${g[0]}”?`,g[k],S(RH.filter(x=>x!=g).flat()).slice(0,3))}],
+[aan,plu,opp,spl,FX(E3F)],
+[pst,syn,spl,FX(E4F),plu],
+[syn,opp,FX(E5F),pst,aan],
+[()=>{const[m,f]=P(GN);return mc(`Female of “${m}” is?`,f,S(GN.filter(x=>x[0]!=m)).slice(0,3).map(x=>x[1]))},FX(E6F),syn,pst],
+[FX(E7F),spl,syn,opp,FX(E7F)]
+]];
+// ---------- game state
+const $=id=>document.getElementById(id),cv=$("cv"),ctx=cv.getContext("2d");
+let save={s:{},c:0,lv:null,snd:1};try{save=Object.assign(save,JSON.parse(localStorage.getItem("slt")||"{}"))}catch(e){}
+const persist=()=>{try{localStorage.setItem("slt",JSON.stringify(save))}catch(e){}};
+let lv=null,Q=null;
+const X0=190,CW=280,WW=2480,WH=1380,B=[];
+for(let l=0;l<8;l++)for(let s=0;s<4;s++)B.push({l,s,x:X0+l*CW,y:180+s*300,w:170,h:120});
+const bossOpen=l=>[0,1,2].every(s=>(save.s[l+"-"+s]||0)>0),stars=(l,s)=>save.s[l+"-"+s]||0,tot=()=>Object.values(save.s).reduce((a,b)=>a+b,0);
+function hud(){$("st").textContent=`₹${save.c} · ⭐${tot()}`;const b=$("lvbtn");if(lv===null){b.textContent="Choose level";b.style.background="#fff";b.style.color="#222"}else{b.textContent=`${LV[lv][2]} ${LV[lv][0]} · ${CN[lv]}`;b.style.background=LV[lv][1];b.style.color="#fff"}$("snd").textContent=save.snd?"🔊":"🔇"}
+function menu(){const g=$("lvgrid");g.innerHTML="";LV.forEach((l,i)=>{const b=document.createElement("button");b.className="lvb";b.style.background=l[1];const n=[0,1,2,3].reduce((a,s)=>a+stars(i,s),0);b.innerHTML=`${l[2]} ${l[0]}<small>${CN[i]} zone · ⭐${n}/12</small>`;b.onclick=()=>pick(i);g.appendChild(b)});$("menu").style.display="flex"}
+function pick(i){lv=i;save.lv=i;persist();px=X0+i*CW+85;py=365;tx=null;$("menu").style.display="none";hud()}
+$("lvbtn").onclick=()=>{if(!Q)menu()};$("snd").onclick=()=>{save.snd=save.snd?0:1;persist();hud();try{speechSynthesis.cancel()}catch(e){}};
+let tmr;function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(tmr);tmr=setTimeout(()=>e.style.display="none",3800)}
+// ---------- quiz
+function speak(t){if(!save.snd)return;try{speechSynthesis.cancel();t=t.replace(/[^\x20-\x7E₹×÷−²]/g,"").replace(/\s+/g," ").replace(/___|__/g," blank ");if(t.trim().length<3)return;const u=new SpeechSynthesisUtterance(t);u.lang="en-IN";u.rate=.85;speechSynthesis.speak(u)}catch(e){}}
+function start(b){const N=b.s==3?15:10,gens=b.s==3?[...G[0][b.l],...G[1][b.l],...G[2][b.l]]:G[b.s][b.l],seen=new Set(),qs=[];let t=0;while(qs.length<N&&t++<400){const q=P(gens)();if(q&&!seen.has(q.q)){seen.add(q.q);qs.push(q)}}Q={b,qs,n:N,i:0,ok:0,lock:false,st:0};$("quiz").style.display="flex";$("go").style.display="none";nextQ()}
+function nextQ(){if(Q.i>=Q.n)return done();const q=Q.qs[Q.i],c=LV[Q.b.l][1];Q.lock=false;Q.t0=Date.now();$("qh").textContent=`${SUB[Q.b.s][2]} ${SUB[Q.b.s][0]} · Q${Q.i+1}/${Q.n}`;$("bi").style.width=(Q.i*100/Q.n)+"%";$("bi").style.background=c;$("qt").textContent=q.q;$("fb").textContent="";const o=$("opts");o.innerHTML="";q.o.forEach(t=>{const b=document.createElement("button");b.className="opt";b.textContent=t;b.onclick=()=>ans(b,t);o.appendChild(b)});if(Q.b.l<=2)speak(q.q)}
+$("spk").onclick=()=>{const k=save.snd;save.snd=1;if(Q)speak(Q.qs[Q.i].q);save.snd=k};
+$("hint").onclick=()=>{if(!Q||Q.lock||save.c<20||Q.hu===Q.i)return;Q.hu=Q.i;save.c-=20;hud();const q=Q.qs[Q.i];let n=0;[...$("opts").children].forEach(b=>{if(b.textContent!==q.a&&n<2){b.style.visibility="hidden";n++}})};
+function ans(btn,t){if(Q.lock)return;Q.lock=true;const q=Q.qs[Q.i],ok=t===q.a;[...$("opts").children].forEach(b=>{if(b.textContent===q.a)b.classList.add("ok")});if(ok){Q.ok++;Q.st++;const sp=Date.now()-Q.t0<8000?5:0,cb=Q.st>=3?5:0;save.c+=10+sp+cb;$("fb").textContent="🎉 Correct! +₹"+(10+sp+cb)+(Q.st>=3?`  🔥 ${Q.st} in a row!`:"")+(sp?" ⚡":"");chime("ok")}else{Q.st=0;btn.classList.add("no");$("fb").textContent="Good try! The answer is "+q.a;chime("no")}hud();Q.i++;setTimeout(nextQ,ok?1000:2000)}
+function done(){$("quiz").style.display="none";const k=Q.b.l+"-"+Q.b.s,n=Q.ok,st=n>=Q.n?3:n>=Q.n*.9?2:n>=Q.n*.7?1:0;if(st>(save.s[k]||0))save.s[k]=st;if(Q.b.s==3&&st>0&&!(save.bw||{})[Q.b.l]){save.bw=save.bw||{};save.bw[Q.b.l]=1;save.c+=200}persist();hud();$("rt").textContent=`${SUB[Q.b.s][1]} · ${n}/${Q.n}`;$("rs").textContent="⭐".repeat(st)+"☆".repeat(3-st);let m=st?"Well done, champion! 🏆":"Practise again, you can do it! 💪";if([0,1,2].every(s=>stars(Q.b.l,s)>0))m+=`  🏅 You finished all ${LV[Q.b.l][0]} missions!`;if(Q.b.s==3&&st)m+="  👑 Boss defeated! +₹200 (first win)";$("rm").textContent=m;chime(st?"win":"lose");$("res").style.display="flex";const b=Q.b;$("ra").onclick=()=>{$("res").style.display="none";start(b)};$("rb").onclick=()=>{$("res").style.display="none";Q=null}}
+// ---------- world
+let px=0,py=0,tx=null,ty=null,near=null,last=0,face=1,walk=0,keys={},W=0,H=0,sc=1,dpr=1,cx=0,cy=0;const SPD=230;
+function rs(){dpr=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;sc=Math.max(.7,Math.min(1,H/760))}addEventListener("resize",rs);rs();
+addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=1;if((e.key==" "||e.key=="Enter")&&near&&!Q&&lv!==null&&$("menu").style.display!="flex"&&$("res").style.display!="flex"){e.preventDefault();enter()}if(e.key.startsWith("Arrow"))e.preventDefault()});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=0);
+const door=b=>[b.x+b.w/2,b.y+b.h+18];
+const CO=[];for(let i=0;i<80;i++)CO.push({x:R(40,WW-40),y:345+R(0,3)*300+R(8,48),on:1});
+cv.addEventListener("pointerdown",e=>{if(lv===null||Q)return;const x=e.clientX/sc+cx,y=e.clientY/sc+cy;tx=x;ty=y;for(const b of B)if(x>b.x-20&&x<b.x+b.w+20&&y>b.y-30&&y<b.y+b.h+40){[tx,ty]=door(b);break}});
+function enter(){if(Q||!near)return;if(near.l!==lv){toast(`🔒 This is a ${LV[near.l][0]} place (${CN[near.l]}). You are in ${LV[lv][0]}, so visit the ${CN[lv]} buildings!`);return}if(near.s==3&&!bossOpen(lv)){toast("🏰 Win at least 1 ⭐ in all 3 missions of your class to unlock the Boss Castle!");return}start(near)}
+$("go").onclick=enter;
+const rr=(x,y,w,h,r)=>{ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()};
+function drawB(b){const c=LV[b.l][1],lock=b.l!==lv||(b.s==3&&!bossOpen(b.l)),{x,y,w,h}=b;ctx.save();ctx.globalAlpha=lock?.45:1;ctx.fillStyle="rgba(0,0,0,.22)";ctx.beginPath();ctx.ellipse(x+w/2+10,y+h+4,w/2+12,12,0,0,7);ctx.fill();
+ctx.fillStyle=c;rr(x,y,w,h,10);ctx.fill();ctx.fillStyle="rgba(255,255,255,.4)";ctx.fillRect(x+4,y+34,w-8,h-38);
+ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x-12,y+36);ctx.lineTo(x+14,y-24);ctx.lineTo(x+w-14,y-24);ctx.lineTo(x+w+12,y+36);ctx.fill();ctx.fillStyle="rgba(0,0,0,.28)";ctx.fill();
+ctx.fillStyle="#fff";ctx.font="bold 14px Trebuchet MS,sans-serif";ctx.textAlign="center";ctx.fillText(SUB[b.s][1],x+w/2,y+8);
+ctx.font="34px sans-serif";ctx.fillText(SUB[b.s][2],x+w/2,y+70);ctx.fillStyle="#222";ctx.font="bold 12px Trebuchet MS,sans-serif";ctx.fillText(LV[b.l][0]+" · "+SUB[b.s][0],x+w/2,y+92);
+ctx.fillStyle="#3b2a1a";rr(x+w/2-13,y+h-30,26,30,6);ctx.fill();ctx.restore();
+ctx.textAlign="center";ctx.font="18px sans-serif";const s=stars(b.l,b.s);ctx.fillStyle="#000";for(let i=0;i<3;i++){ctx.globalAlpha=i<s?1:.25;ctx.fillText("⭐",x+w/2-24+i*24,y+h+38)}ctx.globalAlpha=1;
+if(lock){ctx.font="30px sans-serif";ctx.fillText("🔒",x+w/2,y+h/2+4)}}
+function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;
+if(lv!==null&&!Q){let dx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0),dy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
+if(dx||dy)tx=null;else if(tx!=null){const ex=tx-px,ey=ty-py,d=Math.hypot(ex,ey);if(d<6)tx=null;else{dx=ex/d;dy=ey/d}}
+const m=Math.hypot(dx,dy);if(m){px+=dx/m*SPD*(save.turbo?1.5:1)*dt;py+=dy/m*SPD*(save.turbo?1.5:1)*dt;if(dx)face=dx<0?-1:1;walk+=dt*12}
+for(const b of B){const qx=Math.max(b.x,Math.min(px,b.x+b.w)),qy=Math.max(b.y-20,Math.min(py,b.y+b.h)),d=Math.hypot(px-qx,py-qy);if(d<18){if(d>0){px=qx+(px-qx)/d*18;py=qy+(py-qy)/d*18}else py=b.y+b.h+18}}
+px=Math.max(24,Math.min(WW-24,px));py=Math.max(24,Math.min(WH-24,py));for(const c of CO)if(c.on&&Math.hypot(px-c.x,py-c.y)<(save.mag?90:28)){c.on=0;save.c+=2;chime("coin");persist();hud()}
+near=null;for(const b of B){const[a,c]=door(b);if(Math.hypot(px-a,py-c)<75){near=b;break}}
+const g=$("go");if(near&&$("menu").style.display!="flex"&&$("res").style.display!="flex"){g.style.display="block";g.textContent=near.l===lv?`Enter ${SUB[near.s][1]} ${SUB[near.s][2]}`:`🔒 ${LV[near.l][0]} place`;g.style.background=near.l===lv?LV[lv][1]:"#555"}else g.style.display="none"}
+const vw=W/sc,vh=H/sc;cx=vw>=WW?(WW-vw)/2:Math.max(0,Math.min(WW-vw,px-vw/2));cy=vh>=WH?(WH-vh)/2:Math.max(0,Math.min(WH-vh,py-vh/2));
+ctx.setTransform(dpr*sc,0,0,dpr*sc,-cx*dpr*sc,-cy*dpr*sc);ctx.fillStyle="#9bd77a";ctx.fillRect(cx-50,cy-50,vw+100,vh+100);
+for(let l=0;l<8;l++){const x=X0+l*CW-55;ctx.globalAlpha=l===lv?.4:.16;ctx.fillStyle=LV[l][1];ctx.fillRect(x,0,CW-10,WH);ctx.globalAlpha=1;if(l===lv){ctx.strokeStyle=LV[l][1];ctx.lineWidth=4;ctx.setLineDash([14,10]);ctx.strokeRect(x+2,2,CW-14,WH-4);ctx.setLineDash([])}
+ctx.textAlign="center";ctx.fillStyle="#222";ctx.font="bold 30px Trebuchet MS,sans-serif";ctx.fillText(LV[l][2]+" "+LV[l][0],x+(CW-10)/2,70);ctx.font="bold 16px Trebuchet MS,sans-serif";ctx.fillText(CN[l]+" zone",x+(CW-10)/2,98)}
+for(let r=0;r<4;r++){const y=345+r*300;ctx.fillStyle="#6b7280";ctx.fillRect(0,y,WW,56);ctx.strokeStyle="#fff";ctx.lineWidth=3;ctx.setLineDash([22,18]);ctx.beginPath();ctx.moveTo(0,y+28);ctx.lineTo(WW,y+28);ctx.stroke();ctx.setLineDash([])}
+CO.forEach(c=>{if(c.on){ctx.font="20px sans-serif";ctx.textAlign="center";ctx.fillStyle="#000";ctx.fillText("🪙",c.x,c.y+7+Math.sin(t/200+c.x)*2)}});
+B.slice().sort((a,b)=>a.y-b.y).forEach(drawB);
+if(near&&near.l===lv){const[a,c]=door(near);ctx.strokeStyle="#fff";ctx.lineWidth=4;ctx.beginPath();ctx.arc(a,c,26+Math.sin(t/150)*3,0,7);ctx.stroke()}
+if(tx!=null){ctx.strokeStyle="#fff";ctx.lineWidth=3;ctx.beginPath();ctx.arc(tx,ty,10,0,7);ctx.stroke()}
+if(lv!==null){const bob=tx!=null||keys.w||keys.a||keys.s||keys.d||keys.arrowup||keys.arrowdown||keys.arrowleft||keys.arrowright?Math.sin(walk)*3:0;ctx.fillStyle="rgba(0,0,0,.25)";ctx.beginPath();ctx.ellipse(px,py+16,18,7,0,0,7);ctx.fill();ctx.strokeStyle=LV[lv][1];ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(px,py+16,22,9,0,0,7);ctx.stroke();ctx.save();ctx.translate(px,py-4+bob);ctx.scale(face,1);ctx.font="44px sans-serif";ctx.textAlign="center";ctx.fillText(SK[save.skin||0][0],0,10);ctx.restore()}
+ctx.setTransform(dpr,0,0,dpr,0,0);const m=.07,mx=10,my=62;ctx.fillStyle="rgba(255,255,255,.8)";rr(mx-4,my-4,WW*m+8,WH*m+8,8);ctx.fill();B.forEach(b=>{ctx.globalAlpha=b.l===lv?1:.35;ctx.fillStyle=LV[b.l][1];ctx.fillRect(mx+b.x*m,my+b.y*m,b.w*m,b.h*m)});ctx.globalAlpha=1;if(lv!==null){ctx.fillStyle="#000";ctx.beginPath();ctx.arc(mx+px*m,my+py*m,4,0,7);ctx.fill()}
+requestAnimationFrame(frame)}
+const SK=[["🦁",0],["🐯",100],["🐼",150],["🦄",250],["🐲",400],["🤖",600],["🧙",800]];
+let AC;function chime(k){if(!save.snd)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const sq={ok:[[660,.1],[880,.15]],no:[[200,.25]],win:[[523,.12],[659,.12],[784,.12],[1047,.3]],lose:[[330,.2],[262,.3]],coin:[[1200,.06]]}[k];let t=AC.currentTime;sq.forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=k=="no"?"sawtooth":"triangle";o.frequency.value=f;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d);t+=d})}catch(e){}}
+function shop(){const g=$("shg");g.innerHTML="";$("shc").textContent=`You have ₹${save.c}`;SK.forEach((s,i)=>{const own=(save.own||[0]).includes(i),b=document.createElement("button");b.className="opt";b.style.fontSize="18px";b.textContent=`${s[0]} ${own?(save.skin==i?"✅ Using":"Use"):"₹"+s[1]}`;b.onclick=()=>{save.own=save.own||[0];if(!own){if(save.c<s[1]){toast("Not enough ₹ yet. Win more missions!");return}save.c-=s[1];save.own.push(i)}save.skin=i;persist();hud();shop()};g.appendChild(b)});[["turbo","👟 Turbo Shoes (walk faster)",300],["mag","🧲 Coin Magnet",200]].forEach(([k,n,p])=>{const b=document.createElement("button");b.className="opt";b.style.fontSize="16px";b.textContent=save[k]?`${n} ✅`:`${n} ₹${p}`;b.onclick=()=>{if(save[k])return;if(save.c<p){toast("Not enough ₹ yet!");return}save.c-=p;save[k]=1;persist();hud();shop()};g.appendChild(b)});$("shop").style.display="flex"}
+function report(){const rk=["🐣 Rookie","🧭 Explorer","🏆 Champion","⚡ Legend","👑 God Level"][tot()>=100?4:tot()>=60?3:tot()>=30?2:tot()>=10?1:0];let h=`<p style="font-size:20px;font-weight:800">${rk} · ₹${save.c} · ⭐${tot()}</p><table style="width:100%;border-collapse:collapse;font-size:15px"><tr><th align=left>Class</th><th>Maths</th><th>Reason</th><th>English</th><th>Boss</th></tr>`;LV.forEach((l,i)=>{h+=`<tr style="border-top:1px solid #ddd"><td align=left style="color:${l[1]};font-weight:800">${l[0]}</td>`+[0,1,2,3].map(s=>`<td>${"⭐".repeat(stars(i,s))||"–"}</td>`).join("")+"</tr>"});$("rpt").innerHTML=h+"</table>";$("rep").style.display="flex"}
+$("shb").onclick=()=>{if(!Q)shop()};$("rpb").onclick=()=>{if(!Q)report()};
+hud();menu();requestAnimationFrame(frame);
+</script></body></html>
